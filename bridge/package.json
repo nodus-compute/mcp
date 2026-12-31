@@ -1,6 +1,6 @@
 {
   "name": "@nodus-compute/mcp",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "description": "stdio bridge to the Nodus Remote MCP server: sandboxes, GPUs, BYOCloud, the GPU Market and billing as MCP tools",
   "license": "MIT",
   "type": "module",

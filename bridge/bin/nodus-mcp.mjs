@@ -9,7 +9,7 @@
 
 import { createInterface } from 'node:readline';
 
-const VERSION = '0.1.0';
+const VERSION = '2.0.0';
 const DEFAULT_URL = 'https://api.nodus-compute.ai/mcp';
 const REQUEST_TIMEOUT_MS = 15 * 60 * 1000; // run_command may wait up to 10 minutes
 

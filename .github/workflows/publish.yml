@@ -1,0 +1,142 @@
+# Release from one tag: push `v<version>` (for example v2.0.0) and this publishes the npm stdio bridge
+# @nodus-compute/mcp (secret NPM_TOKEN), then server.json to the official MCP registry as io.github.nodus-compute/nodus
+# (GitHub OIDC, no secret), then a GitHub release.
+# A job whose credential is missing skips with a notice instead of failing the release, and a version already
+# published is skipped, so the workflow can be rerun after finishing the registry setup.
+name: publish
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  MCP_PUBLISHER_VERSION: v1.8.63
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: server.json and the bridge agree, and match the tag
+        id: v
+        run: |
+          v=$(node -e "const s=require('./server.json'),p=require('./bridge/package.json'); if (s.version!==p.version||s.packages.some(x=>x.version!==p.version)||p.mcpName!==s.name) { console.error('server.json and bridge/package.json disagree'); process.exit(1) } console.log(p.version)")
+          grep -q "^const VERSION = '$v';" bridge/bin/nodus-mcp.mjs || { echo "::error::bridge/bin/nodus-mcp.mjs VERSION is not $v"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $v"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  npm:
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Check the token and the version
+        id: check
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::notice title=npm::Secret NPM_TOKEN is not set on this repo; skipping. Set it with: gh secret set NPM_TOKEN -R nodus-compute/mcp"
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$(npm view "@nodus-compute/mcp@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "::notice title=npm::@nodus-compute/mcp $VERSION is already on npm; skipping."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+      - name: Publish @nodus-compute/mcp
+        if: steps.check.outputs.go == 'true'
+        working-directory: bridge
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          node --check bin/nodus-mcp.mjs
+          npm publish --provenance --access public
+
+  registry:
+    needs: [version, npm]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # mcp-publisher login github-oidc
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the npm package exists and the version is new
+        id: check
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          if curl -fsS -o /dev/null "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.nodus-compute%2Fnodus/versions/$VERSION"; then
+            echo "::notice title=MCP registry::io.github.nodus-compute/nodus $VERSION is already in the registry; skipping."
+            echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # The registry checks that the npm package exists and names this server in mcpName. Allow a few minutes
+          # for a package published by the job above to show up.
+          for _ in $(seq 1 18); do
+            if [ "$(npm view "@nodus-compute/mcp@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+              echo "go=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            [ "${{ needs.npm.result }}" = "success" ] || break
+            sleep 10
+          done
+          echo "::notice title=MCP registry::@nodus-compute/mcp $VERSION is not on npm, so the registry would reject server.json; skipping. Publish the npm package (set NPM_TOKEN and rerun)."
+          echo "go=false" >> "$GITHUB_OUTPUT"
+      - name: Install mcp-publisher (pinned, checksum verified)
+        if: steps.check.outputs.go == 'true'
+        run: |
+          base="https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION"
+          archive=mcp-publisher_linux_amd64.tar.gz
+          sums="registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt"
+          curl --fail --location --silent --show-error -O "$base/$archive" -O "$base/$sums"
+          grep " $archive\$" "$sums" | sha256sum -c -
+          tar xzf "$archive" mcp-publisher
+          ./mcp-publisher --help >/dev/null
+      - name: Log in with GitHub OIDC
+        if: steps.check.outputs.go == 'true'
+        run: ./mcp-publisher login github-oidc
+      - name: Publish server.json
+        if: steps.check.outputs.go == 'true'
+        run: ./mcp-publisher publish
+
+  release:
+    needs: [version, npm, registry]
+    if: always() && needs.version.result == 'success' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 && { echo "release v$VERSION exists"; exit 0; }
+          cat > notes.md <<EOF
+          Nodus MCP $VERSION.
+
+          - Remote server: \`https://api.nodus-compute.ai/mcp\` (streamable HTTP, \`Authorization: Bearer <your Nodus API key>\`)
+          - stdio bridge: \`npx -y @nodus-compute/mcp@$VERSION\` with \`NODUS_API_KEY\` set
+          - MCP registry: \`io.github.nodus-compute/nodus\`
+
+          Release run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (a registry whose credential was missing shows a notice there and can be published by rerunning the workflow).
+          EOF
+          gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --title "v$VERSION" --notes-file notes.md --verify-tag
