@@ -1,0 +1,15 @@
+{
+  "name": "@nodus-compute/mcp",
+  "version": "0.1.0",
+  "description": "stdio bridge to the Nodus Remote MCP server: sandboxes, GPUs, BYOCloud, the GPU Market and billing as MCP tools",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "nodus-mcp": "bin/nodus-mcp.mjs" },
+  "files": ["bin", "README.md"],
+  "engines": { "node": ">=18" },
+  "repository": { "type": "git", "url": "git+https://github.com/nodus-compute/mcp.git", "directory": "bridge" },
+  "homepage": "https://github.com/nodus-compute/mcp#readme",
+  "bugs": "https://github.com/nodus-compute/mcp/issues",
+  "keywords": ["mcp", "model-context-protocol", "nodus", "sandbox", "gpu", "agents"],
+  "mcpName": "io.github.nodus-compute/nodus"
+}

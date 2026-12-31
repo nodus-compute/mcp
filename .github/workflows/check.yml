@@ -1,0 +1,51 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Syntax check
+        run: node --check bridge/bin/nodus-mcp.mjs
+      - name: Version and help
+        run: |
+          node bridge/bin/nodus-mcp.mjs --version
+          node bridge/bin/nodus-mcp.mjs --help > /dev/null
+      - name: Without a key, requests get a JSON-RPC error (no network call)
+        run: |
+          out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | env -u NODUS_API_KEY node bridge/bin/nodus-mcp.mjs 2>/dev/null)
+          echo "$out"
+          echo "$out" | grep -q '"code":-32001'
+      - name: Package contents
+        working-directory: bridge
+        run: npm pack --dry-run
+
+  server-json:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate server.json against the MCP registry schema
+        run: |
+          curl -fsSL "$(node -p "require('./server.json')['\$schema']")" -o /tmp/server.schema.json
+          npx -y ajv-cli@5 validate --spec=draft7 --strict=false -c ajv-formats -s /tmp/server.schema.json -d server.json
+      - name: Versions agree
+        run: node -e "const s=require('./server.json'),p=require('./bridge/package.json'); if (s.version!==p.version||s.packages[0].version!==p.version||p.mcpName!==s.name) process.exit(1)"
+      - name: Generated docs are valid JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('docs/tools.json','utf8'))"

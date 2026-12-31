@@ -1,0 +1,49 @@
+# nodus-mcp stdio bridge against production (https://api.nodus-compute.ai/mcp)
+# Thu Dec 31 01:34:54 UTC 2026. bridge/bin/nodus-mcp.mjs driven by a stdio client: initialize, tools/list, sandbox_create, run_command, write/read, kill. Secrets redacted; long lines truncated.
+> initialize
+  {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"bridge-drive","version":"0"}}}
+  stderr: [nodus-mcp] initialize -> HTTP 200
+< initialize
+  {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"nodus","title":"Nodus","version":"2026-12-30"},"instructions":"Nodus: sandboxes (isolated Linux microVMs), GPU workspaces, BYOCloud (your own clouds), the GPU Market, billing and keys. sandbox_create, then sandbox_run_command, sandbox_write_file and sandbox_read_file with its sandbox_id; sandbox_kill when done. The older names (create_sandbox, run_command, ...) still work."}}
+> notifications/initialized (no answer expected)
+> tools/list
+  {"jsonrpc":"2.0","id":2,"method":"tools/list"}
+  stderr: [nodus-mcp] tools/list -> HTTP 200
+< tools/list
+  {"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"sandbox_create","title":"Create a sandbox","description":"Create a sandbox","inputSchema":{"type":"object","properties":{"template":{"type":"string","pattern":"^(base|snap-[a-f0-9]{16,64})$","maxLength":69,"description":"'base' (default), or a snapshot ID this workspace made."},"timeout_seconds":{"type":"integer","minimum":1,"maximum":86400,"description":"Seconds it may run before it ends by itself. Default 300."}},"required":[],"additionalProperties":false},"annotations":{"readOnlyHint":false,"destructiveHint":true,"openWorldHint":false}},{"name":"sandbox_list","title":"List this workspace's running and paused sandboxes","description":"List this workspace's running and paused sandboxes","inputSchema":{"type":"object","properties":{},"required":[],"additionalProperties":false},"annotations":{"readOnlyHint":true,"destructiveHint":false,"
+tools/list: 75 tools: sandbox_create, sandbox_list, sandbox_get, sandbox_kill, sandbox_pause, sandbox_resume, sandbox_set_timeout, sandbox_run_command, sandbox_write_file, sandbox_read_file, sandbox_get_preview_url, sandbox_snapshot_create, sandbox_snapshot_list, sandbox_snapshot_delete, gpu_offers_list, gpu_workspace_get, gpu_instances_list, gpu_launch, gpu_instance_action, gpu_jobs_list, gpu_job_action, billing_get, keys_list, keys_create, keys_revoke, byoc_get, byoc_inventory, byoc_jobs_list, byoc_jobs_plan, byoc_jobs_queue, byoc_jobs_cancel, byoc_jobs_history, byoc_models_list, byoc_models_enable, byoc_models_disable, byoc_offer_save, byoc_offer_clear, byoc_inference_models, byoc_inference_chat, market_listings_browse, market_resale_search, market_message_match, market_shortlists_read, market_searches_save, market_deals_read, market_deals_capture, market_deal_manage, market_sources_list, market_sources_read, market_sources_sync, market_mandates_create, market_mandates_list, market_mandates_revoke, market_counterparties_discover, market_negotiations_open, market_negotiations_respond, market_negotiations_read, market_negotiations_confirm, market_receipts_report, market_index_read, market_leads_discover, market_exchange_get, market_exchange_entitlement_get, market_exchange_order, inference_chat, training_create, rl_create, create_sandbox, list_sandboxes, run_command, write_file, read_file, get_preview_url, set_sandbox_timeout, kill_sandbox
+> tools/call sandbox_create
+  {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"sandbox_create","arguments":{"template":"base","timeout_seconds":120}}}
+  stderr: [nodus-mcp] notifications/initialized -> HTTP 202
+  stderr: [nodus-mcp] tools/call -> HTTP 200
+< tools/call
+  {"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\n  \"templateID\": \"tpl-84a680de6a714c3b895486a1\",\n  \"sandboxID\": \"905888c61d8240f6ab501771bc5f66a0\",\n  \"clientID\": \"nodus\",\n  \"envdVersion\": \"0.5.13\",\n  \"domain\": \"nodus-compute.ai\",\n  \"envdAccessToken\": \"<redacted>\"\n}"}]}}
+sandbox id 905888c61d8240f6ab501771bc5f66a0 isError false
+> tools/call sandbox_run_command
+  {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"sandbox_run_command","arguments":{"sandbox_id":"905888c61d8240f6ab501771bc5f66a0","command":"echo hello-from-bridge && uname -s && whoami"}}}
+  stderr: [nodus-mcp] tools/call -> HTTP 200
+< tools/call
+  {"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"{\n  \"exit_code\": 0,\n  \"stdout\": \"hello-from-bridge\\nLinux\\nroot\\n\",\n  \"stderr\": \"\"\n}"}]}}
+> tools/call sandbox_write_file
+  {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"sandbox_write_file","arguments":{"sandbox_id":"905888c61d8240f6ab501771bc5f66a0","path":"/tmp/bridge.txt","content":"via stdio bridge ü"}}}
+  stderr: [nodus-mcp] tools/call -> HTTP 200
+< tools/call
+  {"jsonrpc":"2.0","id":5,"result":{"content":[{"type":"text","text":"{\n  \"path\": \"/tmp/bridge.txt\",\n  \"bytes\": 19\n}"}]}}
+> tools/call sandbox_read_file
+  {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"sandbox_read_file","arguments":{"sandbox_id":"905888c61d8240f6ab501771bc5f66a0","path":"/tmp/bridge.txt"}}}
+  stderr: [nodus-mcp] tools/call -> HTTP 200
+< tools/call
+  {"jsonrpc":"2.0","id":6,"result":{"content":[{"type":"text","text":"{\n  \"path\": \"/tmp/bridge.txt\",\n  \"bytes\": 19,\n  \"content\": \"via stdio bridge ü\"\n}"}]}}
+read matches true
+> tools/call sandbox_kill
+  {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"sandbox_kill","arguments":{"sandbox_id":"905888c61d8240f6ab501771bc5f66a0"}}}
+  stderr: [nodus-mcp] tools/call -> HTTP 200
+< tools/call
+  {"jsonrpc":"2.0","id":7,"result":{"content":[{"type":"text","text":"null"}]}}
+> tools/call sandbox_get
+  {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"sandbox_get","arguments":{"sandbox_id":"905888c61d8240f6ab501771bc5f66a0"}}}
+  stderr: [nodus-mcp] tools/call -> HTTP 200
+< tools/call
+  {"jsonrpc":"2.0","id":8,"result":{"content":[{"type":"text","text":"{\n  \"error\": {\n    \"code\": \"sandbox_not_found\",\n    \"message\": \"sandbox_not_found\",\n    \"retryable\": false\n  }\n}"}],"isError":true}}
+get after kill isError true
+RESULT PASS in 1.9 s; server nodus 2026-12-30, protocol 2025-06-18
