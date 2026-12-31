@@ -44,7 +44,7 @@ jobs:
       - name: Validate server.json against the MCP registry schema
         run: |
           curl -fsSL "$(node -p "require('./server.json')['\$schema']")" -o /tmp/server.schema.json
-          npx -y ajv-cli@5 validate --spec=draft7 --strict=false -c ajv-formats -s /tmp/server.schema.json -d server.json
+          npx -y -p ajv-cli@5 -p ajv-formats@3 ajv validate --spec=draft7 --strict=false -c ajv-formats -s /tmp/server.schema.json -d server.json
       - name: Versions agree
         run: node -e "const s=require('./server.json'),p=require('./bridge/package.json'); if (s.version!==p.version||s.packages[0].version!==p.version||p.mcpName!==s.name) process.exit(1)"
       - name: Generated docs are valid JSON
