@@ -1,7 +1,7 @@
-<!-- Generated from the Nodus catalog sha256:22a8b4dc67c621597a5bdb14ae6819adee7441355b9bb6c2bf13da19feeabfd4. DO NOT EDIT. -->
+<!-- Generated from the Nodus catalog sha256:04c25028f577e98e270976d4b99b74b8b3dff98223727342af831a8e63dc4781. DO NOT EDIT. -->
 # Tool reference
 
-The Nodus Remote MCP server exposes one tool per operation of the Nodus API (137 tools), plus 8 older sandbox tool names kept as aliases. Catalog version `2026-12-30`. The same list, with full JSON input schemas, is in [tools.json](tools.json) and in the server's live `tools/list` answer.
+The Nodus Remote MCP server exposes one tool per operation of the Nodus API (139 tools), plus 8 older sandbox tool names kept as aliases. Catalog version `2026-12-30`. The same list, with full JSON input schemas, is in [tools.json](tools.json) and in the server's live `tools/list` answer.
 
 Annotations: **read-only** tools set `readOnlyHint: true`; every other tool sets `destructiveHint: true`, so clients that ask before side effects will ask. **Billed** tools can cost money. **Scope** is the API key grant the tool needs.
 
@@ -141,6 +141,8 @@ Annotations: **read-only** tools set `readOnlyHint: true`; every other tool sets
 | [`market_chat_briefs_open`](#market_chat_briefs_open) | Review or save a brief captured from a chat link (keys work) | `market:write` | no | no | live |
 | [`market_broker_ask`](#market_broker_ask) | One turn with the Market sourcing agent: it searches listings and sources for your brief (keys work) | `market:write` | no | no | live |
 | [`market_exchange_order`](#market_exchange_order) | Place a bid or ask on the continuous GPU exchange | `market:write` | no | yes | planned |
+| [`helix_verify`](#helix_verify) | Check a Helix kernel's contracts with Z3 and report each clause (VERIFIED, CHECKED or UNSUPPORTED) | `sandbox:write` | no | yes | live |
+| [`helix_run`](#helix_run) | Verify a Helix kernel, then run it and return its stdout, stderr and exit code; refused before any run if a call may break a contract | `sandbox:write` | no | yes | live |
 | [`inference_chat`](#inference_chat) | Chat completion on a Nodus-hosted model | `inference:write` | no | yes | planned |
 | [`training_create`](#training_create) | Start a training job | `training:write` | no | yes | planned |
 | [`rl_create`](#rl_create) | Start a reinforcement-learning run | `rl:write` | no | yes | planned |
@@ -168,7 +170,7 @@ Create a sandbox. REST equivalent: `POST /v1/sandboxes`. Scope `sandbox:write`, 
 
 | Field | Type | Required | Description | Constraints |
 |---|---|---|---|---|
-| `template` | `string` | no | 'base' (default), or a snapshot ID this workspace made. | max length 69; pattern `^(base\\|snap-[a-f0-9]{16,64})$` |
+| `template` | `string` | no | 'base' (default), 'helix' (base with the Helix toolchain: helix, Z3), or a snapshot ID this workspace made. | max length 69; pattern `^(base\\|helix\\|snap-[a-f0-9]{16,64})$` |
 | `timeout_seconds` | `integer` | no | Seconds it may run before it ends by itself. Default 300. | ≥ 1; ≤ 86400 |
 
 <details><summary>inputSchema</summary>
@@ -179,9 +181,9 @@ Create a sandbox. REST equivalent: `POST /v1/sandboxes`. Scope `sandbox:write`, 
   "properties": {
     "template": {
       "type": "string",
-      "pattern": "^(base|snap-[a-f0-9]{16,64})$",
+      "pattern": "^(base|helix|snap-[a-f0-9]{16,64})$",
       "maxLength": 69,
-      "description": "'base' (default), or a snapshot ID this workspace made."
+      "description": "'base' (default), 'helix' (base with the Helix toolchain: helix, Z3), or a snapshot ID this workspace made."
     },
     "timeout_seconds": {
       "type": "integer",
@@ -6141,6 +6143,124 @@ Place a bid or ask on the continuous GPU exchange. Planned: answers `not_impleme
     "side",
     "sku",
     "quantity"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+## Helix (verified kernels)
+
+### helix_verify
+
+Check a Helix kernel's contracts with Z3 and report each clause (VERIFIED, CHECKED or UNSUPPORTED). REST equivalent: `POST /v1/helix/verify`. Scope `sandbox:write`, billed.
+
+| Field | Type | Required | Description | Constraints |
+|---|---|---|---|---|
+| `source` | `string` | yes | The Helix program (.hx source). | max length 262144; pattern `\S` |
+| `entry` | `string` | no | A function to call after the program: appends print(entry(args)). | max length 64; pattern `^[A-Za-z_][A-Za-z0-9_]{0,63}$` |
+| `args` | `string` | no | Helix arguments for entry, one line, e.g. '[1.0, 2.0], [3.0, 4.0], 2'. | max length 65536; pattern `^[^\r\n]*$` |
+
+<details><summary>inputSchema</summary>
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 262144,
+      "description": "The Helix program (.hx source)."
+    },
+    "entry": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+      "maxLength": 64,
+      "description": "A function to call after the program: appends print(entry(args))."
+    },
+    "args": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]*$",
+      "maxLength": 65536,
+      "description": "Helix arguments for entry, one line, e.g. '[1.0, 2.0], [3.0, 4.0], 2'."
+    }
+  },
+  "required": [
+    "source"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### helix_run
+
+Verify a Helix kernel, then run it and return its stdout, stderr and exit code; refused before any run if a call may break a contract. REST equivalent: `POST /v1/helix/run`. Scope `sandbox:write`, billed.
+
+| Field | Type | Required | Description | Constraints |
+|---|---|---|---|---|
+| `source` | `string` | yes | The Helix program (.hx source). | max length 262144; pattern `\S` |
+| `entry` | `string` | no | A function to call after the program: appends print(entry(args)). | max length 64; pattern `^[A-Za-z_][A-Za-z0-9_]{0,63}$` |
+| `args` | `string` | no | Helix arguments for entry, one line, e.g. '[1.0, 2.0], [3.0, 4.0], 2'. | max length 65536; pattern `^[^\r\n]*$` |
+| `engine` | `string` | no | 'eval' (the evaluator, default) or 'vm' (the bytecode VM). | one of `eval`, `vm` |
+| `max_steps` | `integer` | no | Step budget for the run (helix default 50000000). | ≥ 1; ≤ 10000000000 |
+| `timeout_seconds` | `integer` | no | Stop the run after this long. Default 30. | ≥ 1; ≤ 50 |
+| `allow_checked` | `boolean` | no | Run even when Z3 found a counterexample to a call's requires clause; the runtime check stays on. |  |
+
+<details><summary>inputSchema</summary>
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 262144,
+      "description": "The Helix program (.hx source)."
+    },
+    "entry": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+      "maxLength": 64,
+      "description": "A function to call after the program: appends print(entry(args))."
+    },
+    "args": {
+      "type": "string",
+      "pattern": "^[^\\r\\n]*$",
+      "maxLength": 65536,
+      "description": "Helix arguments for entry, one line, e.g. '[1.0, 2.0], [3.0, 4.0], 2'."
+    },
+    "engine": {
+      "type": "string",
+      "enum": [
+        "eval",
+        "vm"
+      ],
+      "description": "'eval' (the evaluator, default) or 'vm' (the bytecode VM)."
+    },
+    "max_steps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000000000,
+      "description": "Step budget for the run (helix default 50000000)."
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "description": "Stop the run after this long. Default 30."
+    },
+    "allow_checked": {
+      "type": "boolean",
+      "description": "Run even when Z3 found a counterexample to a call's requires clause; the runtime check stays on."
+    }
+  },
+  "required": [
+    "source"
   ],
   "additionalProperties": false
 }

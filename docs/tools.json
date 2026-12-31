@@ -1,5 +1,5 @@
 {
-  "note": "Generated from the Nodus catalog sha256:22a8b4dc67c621597a5bdb14ae6819adee7441355b9bb6c2bf13da19feeabfd4. The live server answers tools/list with the same names and input schemas.",
+  "note": "Generated from the Nodus catalog sha256:04c25028f577e98e270976d4b99b74b8b3dff98223727342af831a8e63dc4781. The live server answers tools/list with the same names and input schemas.",
   "catalog_version": "2026-12-30",
   "tools": [
     {
@@ -11,9 +11,9 @@
         "properties": {
           "template": {
             "type": "string",
-            "pattern": "^(base|snap-[a-f0-9]{16,64})$",
+            "pattern": "^(base|helix|snap-[a-f0-9]{16,64})$",
             "maxLength": 69,
-            "description": "'base' (default), or a snapshot ID this workspace made."
+            "description": "'base' (default), 'helix' (base with the Helix toolchain: helix, Z3), or a snapshot ID this workspace made."
           },
           "timeout_seconds": {
             "type": "integer",
@@ -5451,6 +5451,110 @@
       "scope": "market:write",
       "billed": true,
       "status": "planned"
+    },
+    {
+      "name": "helix_verify",
+      "title": "Check a Helix kernel's contracts with Z3 and report each clause (VERIFIED, CHECKED or UNSUPPORTED)",
+      "description": "Check a Helix kernel's contracts with Z3 and report each clause (VERIFIED, CHECKED or UNSUPPORTED)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 262144,
+            "description": "The Helix program (.hx source)."
+          },
+          "entry": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+            "maxLength": 64,
+            "description": "A function to call after the program: appends print(entry(args))."
+          },
+          "args": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*$",
+            "maxLength": 65536,
+            "description": "Helix arguments for entry, one line, e.g. '[1.0, 2.0], [3.0, 4.0], 2'."
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "scope": "sandbox:write",
+      "billed": true,
+      "status": "live"
+    },
+    {
+      "name": "helix_run",
+      "title": "Verify a Helix kernel, then run it and return its stdout, stderr and exit code; refused before any run if a call may break a contract",
+      "description": "Verify a Helix kernel, then run it and return its stdout, stderr and exit code; refused before any run if a call may break a contract",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "pattern": "\\S",
+            "maxLength": 262144,
+            "description": "The Helix program (.hx source)."
+          },
+          "entry": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$",
+            "maxLength": 64,
+            "description": "A function to call after the program: appends print(entry(args))."
+          },
+          "args": {
+            "type": "string",
+            "pattern": "^[^\\r\\n]*$",
+            "maxLength": 65536,
+            "description": "Helix arguments for entry, one line, e.g. '[1.0, 2.0], [3.0, 4.0], 2'."
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "eval",
+              "vm"
+            ],
+            "description": "'eval' (the evaluator, default) or 'vm' (the bytecode VM)."
+          },
+          "max_steps": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000000,
+            "description": "Step budget for the run (helix default 50000000)."
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Stop the run after this long. Default 30."
+          },
+          "allow_checked": {
+            "type": "boolean",
+            "description": "Run even when Z3 found a counterexample to a call's requires clause; the runtime check stays on."
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "scope": "sandbox:write",
+      "billed": true,
+      "status": "live"
     },
     {
       "name": "inference_chat",

@@ -66,6 +66,7 @@ Setup for every client, including Claude Desktop, VS Code and Windsurf, is in [d
 | BYOCloud | `byoc_get`, `byoc_jobs_plan`, `byoc_jobs_queue`, `byoc_inference_models`, `byoc_inference_chat` |
 | Market | `market_index_read`, `market_resale_search`, `market_mandates_create`, `market_negotiations_open` |
 | Billing and keys | `billing_get`, `keys_list` |
+| Helix | `helix_verify`, `helix_run`: check a [Helix](https://github.com/nodus-compute/nodus-helix) kernel's contracts with Z3 and run it; the tool creates and ends its own sandbox ([guide](https://github.com/nodus-compute/sdk/blob/main/docs/helix.md)) |
 | Planned | `inference_chat`, `training_create`, `rl_create`, `market_exchange_order` (answer `not_implemented` for now) |
 
 The full list with every input schema: [docs/tools.md](docs/tools.md) and [docs/tools.json](docs/tools.json). The same operations are available as REST and in the [SDKs](https://github.com/nodus-compute/sdk); a tool's name is its operation ID with dots as underscores.
