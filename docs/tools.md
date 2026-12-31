@@ -1,7 +1,7 @@
-<!-- Generated from the Nodus catalog sha256:04c25028f577e98e270976d4b99b74b8b3dff98223727342af831a8e63dc4781. DO NOT EDIT. -->
+<!-- Generated from the Nodus catalog sha256:6d81edc377d5f90696436e29b3d1183df9db48eac1a569a695d8913d1baf66f7. DO NOT EDIT. -->
 # Tool reference
 
-The Nodus Remote MCP server exposes one tool per operation of the Nodus API (139 tools), plus 8 older sandbox tool names kept as aliases. Catalog version `2026-12-30`. The same list, with full JSON input schemas, is in [tools.json](tools.json) and in the server's live `tools/list` answer.
+The Nodus Remote MCP server exposes one tool per operation of the Nodus API (140 tools), plus 8 older sandbox tool names kept as aliases. Catalog version `2026-12-30`. The same list, with full JSON input schemas, is in [tools.json](tools.json) and in the server's live `tools/list` answer.
 
 Annotations: **read-only** tools set `readOnlyHint: true`; every other tool sets `destructiveHint: true`, so clients that ask before side effects will ask. **Billed** tools can cost money. **Scope** is the API key grant the tool needs.
 
@@ -18,6 +18,7 @@ Annotations: **read-only** tools set `readOnlyHint: true`; every other tool sets
 | [`sandbox_write_file`](#sandbox_write_file) | Write a UTF-8 text file (up to 1 MiB), creating parent directories | `sandbox:write` | no | no | live |
 | [`sandbox_read_file`](#sandbox_read_file) | Read a file (up to 1 MiB); text as is, other bytes as base64 | `sandbox:read` | yes | no | live |
 | [`sandbox_get_preview_url`](#sandbox_get_preview_url) | The public HTTPS address of a port inside a sandbox | `sandbox:read` | yes | no | live |
+| [`sandbox_access`](#sandbox_access) | The address and token that reach a sandbox directly, for terminals and file transfer | `sandbox:write` | no | no | live |
 | [`sandbox_snapshot_create`](#sandbox_snapshot_create) | Snapshot a sandbox's filesystem and memory | `sandbox:write` | no | no | live |
 | [`sandbox_snapshot_list`](#sandbox_snapshot_list) | List this workspace's snapshots | `sandbox:read` | yes | no | live |
 | [`sandbox_snapshot_delete`](#sandbox_snapshot_delete) | Delete a snapshot | `sandbox:write` | no | no | live |
@@ -170,7 +171,7 @@ Create a sandbox. REST equivalent: `POST /v1/sandboxes`. Scope `sandbox:write`, 
 
 | Field | Type | Required | Description | Constraints |
 |---|---|---|---|---|
-| `template` | `string` | no | 'base' (default), 'helix' (base with the Helix toolchain: helix, Z3), or a snapshot ID this workspace made. | max length 69; pattern `^(base\\|helix\\|snap-[a-f0-9]{16,64})$` |
+| `template` | `string` | no | 'base' (default: 4 vCPU, 8 GiB), 'base-2cpu-4gb', 'base-8cpu-16gb', 'helix' (base with the Helix toolchain: helix, Z3), or a snapshot ID this workspace made, which starts at the size it was saved from. | max length 69; pattern `^(base\\|base-2cpu-4gb\\|base-4cpu-8gb\\|base-8cpu-16gb\\|helix\\|snap-[a-f0-9]{16,64})$` |
 | `timeout_seconds` | `integer` | no | Seconds it may run before it ends by itself. Default 300. | ≥ 1; ≤ 86400 |
 
 <details><summary>inputSchema</summary>
@@ -181,9 +182,9 @@ Create a sandbox. REST equivalent: `POST /v1/sandboxes`. Scope `sandbox:write`, 
   "properties": {
     "template": {
       "type": "string",
-      "pattern": "^(base|helix|snap-[a-f0-9]{16,64})$",
+      "pattern": "^(base|base-2cpu-4gb|base-4cpu-8gb|base-8cpu-16gb|helix|snap-[a-f0-9]{16,64})$",
       "maxLength": 69,
-      "description": "'base' (default), 'helix' (base with the Helix toolchain: helix, Z3), or a snapshot ID this workspace made."
+      "description": "'base' (default: 4 vCPU, 8 GiB), 'base-2cpu-4gb', 'base-8cpu-16gb', 'helix' (base with the Helix toolchain: helix, Z3), or a snapshot ID this workspace made, which starts at the size it was saved from."
     },
     "timeout_seconds": {
       "type": "integer",
@@ -575,6 +576,36 @@ The public HTTPS address of a port inside a sandbox. REST equivalent: `GET /v1/s
   "required": [
     "sandbox_id",
     "port"
+  ],
+  "additionalProperties": false
+}
+```
+
+</details>
+
+### sandbox_access
+
+The address and token that reach a sandbox directly, for terminals and file transfer. REST equivalent: `POST /v1/sandboxes/{sandbox_id}/access`. Scope `sandbox:write`.
+
+| Field | Type | Required | Description | Constraints |
+|---|---|---|---|---|
+| `sandbox_id` (path) | `string` | yes | Sandbox ID, as sandbox.create or sandbox.list returns it. | max length 64; pattern `^[a-z0-9][a-z0-9-]{0,63}$` |
+
+<details><summary>inputSchema</summary>
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "sandbox_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "maxLength": 64,
+      "description": "Sandbox ID, as sandbox.create or sandbox.list returns it."
+    }
+  },
+  "required": [
+    "sandbox_id"
   ],
   "additionalProperties": false
 }

@@ -3,7 +3,7 @@
   "name": "io.github.nodus-compute/nodus",
   "title": "Nodus Compute",
   "description": "Run code in isolated Linux sandboxes, rent GPUs, use BYOCloud and the GPU Market, check billing.",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "websiteUrl": "https://github.com/nodus-compute/mcp",
   "repository": {
     "url": "https://github.com/nodus-compute/mcp",
@@ -36,7 +36,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@nodus-compute/mcp",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
